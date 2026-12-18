@@ -25,12 +25,6 @@
         android:name="android.hardware.camera"
         android:required="false" />
     
-
-        <receiver
-            android:name=".JarvisReminderReceiver"
-            android:enabled="true"
-            android:exported="false" />
-
     <application
         android:allowBackup="false"
         android:label="JARVIS"
@@ -64,6 +58,12 @@
             </intent-filter>
 
         </service>
+
+        <!-- PUT THE RECEIVER HERE -->
+        <receiver
+            android:name=".JarvisReminderReceiver"
+            android:enabled="true"
+            android:exported="false" />
 
     </application>
 
