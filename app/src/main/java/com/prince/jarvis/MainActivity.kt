@@ -1,6 +1,7 @@
 
 package com.prince.jarvis
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -17,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -132,6 +134,8 @@ private fun JarvisHomeScreen(
     notificationPermissionGranted: Boolean,
     onEnableNotifications: () -> Unit
 ) {
+    val context = LocalContext.current
+
     var status by remember {
         mutableStateOf("Systems online")
     }
@@ -262,7 +266,30 @@ private fun JarvisHomeScreen(
 
             Button(
                 onClick = {
-                    status = "Voice assistant will be connected soon."
+                    status = "JARVIS is preparing to speak..."
+
+                    val serviceIntent = Intent(
+                        context,
+                        JarvisService::class.java
+                    ).apply {
+                        action = JarvisService.ACTION_SPEAK
+                        putExtra(
+                            JarvisService.EXTRA_TEXT,
+                            "Hello, Boss. JARVIS systems are online. How may I assist you?"
+                        )
+                    }
+
+                    try {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            context.startForegroundService(serviceIntent)
+                        } else {
+                            context.startService(serviceIntent)
+                        }
+
+                        status = "JARVIS is speaking to Boss."
+                    } catch (exception: Exception) {
+                        status = "Unable to start JARVIS voice service."
+                    }
                 },
                 modifier = Modifier
                     .fillMaxWidth()
