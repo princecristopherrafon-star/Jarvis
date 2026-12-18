@@ -52,7 +52,9 @@ class MainActivity : ComponentActivity() {
 
                 var notificationPermissionGranted by remember {
                     mutableStateOf(
-                        NotificationPermissionManager.hasPermission(this@MainActivity)
+                        NotificationPermissionManager.hasPermission(
+                            this@MainActivity
+                        )
                     )
                 }
 
@@ -135,11 +137,42 @@ private fun JarvisHomeScreen(
         mutableStateOf("Systems online")
     }
 
+    val commandProcessor = remember {
+        CommandProcessor()
+    }
+
+    fun speakResponse(message: String) {
+        val serviceIntent = Intent(
+            context,
+            JarvisService::class.java
+        ).apply {
+            action = JarvisService.ACTION_SPEAK
+            putExtra(
+                JarvisService.EXTRA_TEXT,
+                message
+            )
+        }
+
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(serviceIntent)
+            } else {
+                context.startService(serviceIntent)
+            }
+        } catch (exception: Exception) {
+            status = "Unable to start JARVIS voice service."
+        }
+    }
+
     val voiceManager = remember(context) {
         VoiceRecognitionManager(
             context = context,
             onResult = { spokenText ->
-                status = "You said: $spokenText"
+                val response = commandProcessor.process(spokenText)
+
+                status = "You: $spokenText\nJARVIS: $response"
+
+                speakResponse(response)
             },
             onError = { errorMessage ->
                 status = errorMessage
@@ -154,11 +187,6 @@ private fun JarvisHomeScreen(
     }
 
     val microphonePermissionLauncher =
-        androidx.compose.runtime.remember {
-            null
-        }
-
-    val requestMicrophonePermission =
         rememberLauncherForActivityResult(
             ActivityResultContracts.RequestPermission()
         ) { granted ->
@@ -295,28 +323,10 @@ private fun JarvisHomeScreen(
 
             Button(
                 onClick = {
-                    val serviceIntent = Intent(
-                        context,
-                        JarvisService::class.java
-                    ).apply {
-                        action = JarvisService.ACTION_SPEAK
-                        putExtra(
-                            JarvisService.EXTRA_TEXT,
-                            "Hello, Boss. JARVIS systems are online. How may I assist you?"
-                        )
-                    }
-
-                    try {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                            context.startForegroundService(serviceIntent)
-                        } else {
-                            context.startService(serviceIntent)
-                        }
-
-                        status = "JARVIS greeting requested."
-                    } catch (exception: Exception) {
-                        status = "Unable to start JARVIS voice service."
-                    }
+                    speakResponse(
+                        "Hello, Boss. JARVIS systems are online. How may I assist you?"
+                    )
+                    status = "JARVIS greeting requested."
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -338,7 +348,7 @@ private fun JarvisHomeScreen(
 
             OutlinedButton(
                 onClick = {
-                    requestMicrophonePermission.launch(
+                    microphonePermissionLauncher.launch(
                         android.Manifest.permission.RECORD_AUDIO
                     )
                 },
