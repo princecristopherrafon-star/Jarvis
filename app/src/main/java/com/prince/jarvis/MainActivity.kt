@@ -46,18 +46,13 @@ class MainActivity : ComponentActivity() {
 
                 var acceptedTerms by remember {
                     mutableStateOf(
-                        preferences.getBoolean(
-                            "terms_accepted",
-                            false
-                        )
+                        preferences.getBoolean("terms_accepted", false)
                     )
                 }
 
                 var notificationPermissionGranted by remember {
                     mutableStateOf(
-                        NotificationPermissionManager.hasPermission(
-                            this@MainActivity
-                        )
+                        NotificationPermissionManager.hasPermission(this@MainActivity)
                     )
                 }
 
@@ -139,6 +134,41 @@ private fun JarvisHomeScreen(
     var status by remember {
         mutableStateOf("Systems online")
     }
+
+    val voiceManager = remember(context) {
+        VoiceRecognitionManager(
+            context = context,
+            onResult = { spokenText ->
+                status = "You said: $spokenText"
+            },
+            onError = { errorMessage ->
+                status = errorMessage
+            }
+        )
+    }
+
+    DisposableEffect(voiceManager) {
+        onDispose {
+            voiceManager.destroy()
+        }
+    }
+
+    val microphonePermissionLauncher =
+        androidx.compose.runtime.remember {
+            null
+        }
+
+    val requestMicrophonePermission =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            if (granted) {
+                status = "Listening to Boss..."
+                voiceManager.startListening()
+            } else {
+                status = "Microphone permission is required."
+            }
+        }
 
     Box(
         modifier = Modifier
@@ -256,8 +286,7 @@ private fun JarvisHomeScreen(
                     Text(
                         text = "ENABLE NOTIFICATIONS",
                         color = JarvisBlue,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
+                        fontWeight = FontWeight.Bold
                     )
                 }
 
@@ -266,8 +295,6 @@ private fun JarvisHomeScreen(
 
             Button(
                 onClick = {
-                    status = "JARVIS is preparing to speak..."
-
                     val serviceIntent = Intent(
                         context,
                         JarvisService::class.java
@@ -286,14 +313,14 @@ private fun JarvisHomeScreen(
                             context.startService(serviceIntent)
                         }
 
-                        status = "JARVIS is speaking to Boss."
+                        status = "JARVIS greeting requested."
                     } catch (exception: Exception) {
                         status = "Unable to start JARVIS voice service."
                     }
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(58.dp),
+                    .height(55.dp),
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFF073B5B)
@@ -302,6 +329,27 @@ private fun JarvisHomeScreen(
                 Text(
                     text = "ACTIVATE JARVIS",
                     color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.sp
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            OutlinedButton(
+                onClick = {
+                    requestMicrophonePermission.launch(
+                        android.Manifest.permission.RECORD_AUDIO
+                    )
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(55.dp),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Text(
+                    text = "TALK TO JARVIS",
+                    color = JarvisBlue,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 2.sp
                 )
@@ -320,3 +368,4 @@ private fun JarvisHomeScreen(
         }
     }
 }
+
