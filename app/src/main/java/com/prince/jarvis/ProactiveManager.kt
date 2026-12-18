@@ -55,8 +55,13 @@ class ProactiveManager(private val context: Context) {
             )
         )
 
-        fun scheduleNextReminder(context: Context, reminderId: Int) {
-            val reminder = reminders.find { it.id == reminderId } ?: return
+        fun scheduleNextReminder(
+            context: Context,
+            reminderId: Int
+        ) {
+            val reminder = reminders.find {
+                it.id == reminderId
+            } ?: return
 
             val calendar = Calendar.getInstance().apply {
                 set(Calendar.HOUR_OF_DAY, reminder.hour)
@@ -89,16 +94,37 @@ class ProactiveManager(private val context: Context) {
                 Context.ALARM_SERVICE
             ) as AlarmManager
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setAndAllowWhileIdle(
+            val triggerTime = calendar.timeInMillis
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+
+                if (alarmManager.canScheduleExactAlarms()) {
+                    alarmManager.setExactAndAllowWhileIdle(
+                        AlarmManager.RTC_WAKEUP,
+                        triggerTime,
+                        pendingIntent
+                    )
+                } else {
+                    alarmManager.setAndAllowWhileIdle(
+                        AlarmManager.RTC_WAKEUP,
+                        triggerTime,
+                        pendingIntent
+                    )
+                }
+
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+
+                alarmManager.setExactAndAllowWhileIdle(
                     AlarmManager.RTC_WAKEUP,
-                    calendar.timeInMillis,
+                    triggerTime,
                     pendingIntent
                 )
+
             } else {
+
                 alarmManager.set(
                     AlarmManager.RTC_WAKEUP,
-                    calendar.timeInMillis,
+                    triggerTime,
                     pendingIntent
                 )
             }
@@ -126,10 +152,16 @@ class JarvisReminderReceiver : BroadcastReceiver() {
 
         if (reminderId == -1) return
 
-        showReminderNotification(context, reminderId, message)
+        showReminderNotification(
+            context,
+            reminderId,
+            message
+        )
 
-        // Schedule this reminder again for the next day.
-        ProactiveManager.scheduleNextReminder(context, reminderId)
+        ProactiveManager.scheduleNextReminder(
+            context,
+            reminderId
+        )
     }
 
     private fun showReminderNotification(
@@ -137,8 +169,6 @@ class JarvisReminderReceiver : BroadcastReceiver() {
         reminderId: Int,
         message: String
     ) {
-        val channelId = "jarvis_daily_reminders"
-
         val notificationManager =
             context.getSystemService(
                 Context.NOTIFICATION_SERVICE
@@ -146,7 +176,7 @@ class JarvisReminderReceiver : BroadcastReceiver() {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
-                channelId,
+                "jarvis_daily_reminders",
                 "JARVIS Daily Reminders",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
@@ -171,13 +201,14 @@ class JarvisReminderReceiver : BroadcastReceiver() {
 
         val notification = NotificationCompat.Builder(
             context,
-            channelId
+            "jarvis_daily_reminders"
         )
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("JARVIS")
             .setContentText(message)
             .setStyle(
-                NotificationCompat.BigTextStyle().bigText(message)
+                NotificationCompat.BigTextStyle()
+                    .bigText(message)
             )
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
@@ -190,7 +221,7 @@ class JarvisReminderReceiver : BroadcastReceiver() {
                 notification
             )
         } catch (_: SecurityException) {
-            // Notification permission has not been granted.
+            // Notifications are unavailable without permission.
         }
     }
 }
