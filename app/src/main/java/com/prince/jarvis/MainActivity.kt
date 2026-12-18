@@ -1,9 +1,12 @@
 
 package com.prince.jarvis
 
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -32,14 +35,13 @@ class MainActivity : ComponentActivity() {
             MODE_PRIVATE
         )
 
-        // Restore reminders whenever JARVIS opens
-        // after the user has accepted the terms.
         if (preferences.getBoolean("terms_accepted", false)) {
             ProactiveManager(this).scheduleDailyReminders()
         }
 
         setContent {
             JarvisTheme {
+
                 var acceptedTerms by remember {
                     mutableStateOf(
                         preferences.getBoolean(
@@ -49,6 +51,36 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
+                var notificationPermissionGranted by remember {
+                    mutableStateOf(
+                        NotificationPermissionManager.hasPermission(
+                            this@MainActivity
+                        )
+                    )
+                }
+
+                val notificationPermissionLauncher =
+                    rememberLauncherForActivityResult(
+                        ActivityResultContracts.RequestPermission()
+                    ) { granted ->
+                        notificationPermissionGranted = granted
+
+                        if (granted && acceptedTerms) {
+                            ProactiveManager(this@MainActivity)
+                                .scheduleDailyReminders()
+                        }
+                    }
+
+                fun requestNotificationPermission() {
+                    if (Build.VERSION.SDK_INT >= 33 &&
+                        !notificationPermissionGranted
+                    ) {
+                        notificationPermissionLauncher.launch(
+                            android.Manifest.permission.POST_NOTIFICATIONS
+                        )
+                    }
+                }
+
                 if (!acceptedTerms) {
                     TermsScreen(
                         onAccept = {
@@ -56,17 +88,25 @@ class MainActivity : ComponentActivity() {
                                 .putBoolean("terms_accepted", true)
                                 .apply()
 
+                            acceptedTerms = true
+
                             ProactiveManager(this@MainActivity)
                                 .scheduleDailyReminders()
 
-                            acceptedTerms = true
+                            requestNotificationPermission()
                         },
                         onDecline = {
                             finish()
                         }
                     )
                 } else {
-                    JarvisHomeScreen()
+                    JarvisHomeScreen(
+                        notificationPermissionGranted =
+                            notificationPermissionGranted,
+                        onEnableNotifications = {
+                            requestNotificationPermission()
+                        }
+                    )
                 }
             }
         }
@@ -88,7 +128,10 @@ private fun JarvisTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun JarvisHomeScreen() {
+private fun JarvisHomeScreen(
+    notificationPermissionGranted: Boolean,
+    onEnableNotifications: () -> Unit
+) {
     var status by remember {
         mutableStateOf("Systems online")
     }
@@ -197,6 +240,25 @@ private fun JarvisHomeScreen() {
             )
 
             Spacer(modifier = Modifier.weight(1f))
+
+            if (!notificationPermissionGranted) {
+                OutlinedButton(
+                    onClick = onEnableNotifications,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Text(
+                        text = "ENABLE NOTIFICATIONS",
+                        color = JarvisBlue,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+            }
 
             Button(
                 onClick = {
