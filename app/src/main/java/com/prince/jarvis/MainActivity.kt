@@ -23,27 +23,41 @@ private val JarvisBlue = Color(0xFF00BFFF)
 private val JarvisText = Color(0xFFEAF7FF)
 
 class MainActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        val preferences = getSharedPreferences(
+            "jarvis_settings",
+            MODE_PRIVATE
+        )
+
+        // Restore reminders whenever JARVIS opens
+        // after the user has accepted the terms.
+        if (preferences.getBoolean("terms_accepted", false)) {
+            ProactiveManager(this).scheduleDailyReminders()
+        }
 
         setContent {
             JarvisTheme {
                 var acceptedTerms by remember {
                     mutableStateOf(
-                        getSharedPreferences("jarvis_settings", MODE_PRIVATE)
-                            .getBoolean("terms_accepted", false)
+                        preferences.getBoolean(
+                            "terms_accepted",
+                            false
+                        )
                     )
                 }
 
                 if (!acceptedTerms) {
                     TermsScreen(
                         onAccept = {
-                            getSharedPreferences(
-                                "jarvis_settings",
-                                MODE_PRIVATE
-                            ).edit()
+                            preferences.edit()
                                 .putBoolean("terms_accepted", true)
                                 .apply()
+
+                            ProactiveManager(this@MainActivity)
+                                .scheduleDailyReminders()
 
                             acceptedTerms = true
                         },
@@ -75,7 +89,9 @@ private fun JarvisTheme(content: @Composable () -> Unit) {
 
 @Composable
 private fun JarvisHomeScreen() {
-    var status by remember { mutableStateOf("Systems online") }
+    var status by remember {
+        mutableStateOf("Systems online")
+    }
 
     Box(
         modifier = Modifier
@@ -147,7 +163,10 @@ private fun JarvisHomeScreen() {
                     Box(
                         modifier = Modifier
                             .size(68.dp)
-                            .background(Color(0xFF061421), CircleShape),
+                            .background(
+                                Color(0xFF061421),
+                                CircleShape
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
