@@ -35,3 +35,11 @@ jobs:
 
       - name: Build Debug APK
         run: gradle --no-daemon assembleDebug
+
+      - name: Upload JARVIS APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: JARVIS-Debug-APK
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
