@@ -2,11 +2,11 @@
 package com.prince.jarvis
 
 import android.app.Notification
-import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
 
-class NotificationListenerService : NotificationListenerService() {
+class JarvisNotificationListenerService :
+    android.service.notification.NotificationListenerService() {
 
     companion object {
         private const val TAG = "JarvisNotifications"
@@ -16,11 +16,7 @@ class NotificationListenerService : NotificationListenerService() {
             private set
     }
 
-    override fun onNotificationPosted(
-        sbn: StatusBarNotification
-    ) {
-        val packageName = sbn.packageName
-
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
         val supportedApps = setOf(
             "com.facebook.orca",
             "com.facebook.katana",
@@ -29,7 +25,7 @@ class NotificationListenerService : NotificationListenerService() {
             "com.zhiliaoapp.musically"
         )
 
-        if (packageName !in supportedApps) return
+        if (sbn.packageName !in supportedApps) return
 
         val extras = sbn.notification.extras
 
@@ -45,15 +41,10 @@ class NotificationListenerService : NotificationListenerService() {
 
         latestNotification = "$title: $message"
 
-        Log.d(
-            TAG,
-            "Supported app notification received: $packageName"
-        )
+        Log.d(TAG, "Supported notification received")
     }
 
-    override fun onNotificationRemoved(
-        sbn: StatusBarNotification
-    ) {
+    override fun onNotificationRemoved(sbn: StatusBarNotification) {
         Log.d(TAG, "Notification removed")
     }
 }
