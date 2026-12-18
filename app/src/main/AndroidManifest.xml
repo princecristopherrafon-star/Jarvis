@@ -48,7 +48,7 @@
             android:foregroundServiceType="microphone" />
 
         <service
-            android:name=".NotificationListenerService"
+            android:name=".JarvisNotificationListenerService"
             android:label="JARVIS Notification Access"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
             android:exported="true">
